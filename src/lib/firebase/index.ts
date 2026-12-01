@@ -1,0 +1,72 @@
+export { getAppCheckInstance, initFirebaseAppCheck } from './app-check';
+export {
+  consumeGoogleRedirectResult,
+  getCurrentUser,
+  getFirebaseAuthErrorCode,
+  getFirebaseAuthErrorMessage,
+  registerWithEmail,
+  reloadAuthenticatedUser,
+  resendVerificationEmail,
+  sendPasswordReset,
+  setAuthSessionPersistence,
+  signInWithEmail,
+  signInWithGoogle,
+  signInWithGooglePopup,
+  signOutUser,
+  subscribeToAuthState,
+  type FirebaseAuthErrorShape,
+  type GoogleSignInOutcome,
+} from './auth';
+export {
+  auth,
+  db,
+  firebaseApp,
+  getFirebaseApp,
+  getFirebaseAuth,
+  getFirebaseFirestore,
+  getFirebaseStorage,
+  initializeBrowserFirebaseServices,
+  storage,
+} from './client';
+export {
+  assertFirebaseConfigured,
+  FirebaseConfigError,
+  getAppCheckSiteKey,
+  getFirebaseClientConfig,
+  getFirestoreDatabaseId,
+  isFirebaseConfigured,
+  type FirebaseClientConfig,
+} from './config';
+export {
+  deleteDocumentById,
+  getDocumentById,
+  handleFirestoreError,
+  limit,
+  OperationType,
+  orderBy,
+  queryDocuments,
+  serverTimestamp,
+  setDocument,
+  testFirestoreConnection,
+  Timestamp,
+  updateDocument,
+  where,
+  type FirestoreErrorInfo,
+  type FirestoreProviderInfo,
+} from './firestore';
+export {
+  buildPublicAssetPath,
+  buildUserSubmissionPath,
+  deleteStorageFile,
+  fetchStorageDownloadUrl,
+  getStorageRef,
+  uploadStorageFile,
+  type StorageCategory,
+  type UploadStorageFileParams,
+} from './storage';
+export {
+  initFirebaseAnalytics,
+  logSafeAnalyticsEvent,
+  type SafeAnalyticsParams,
+  type SafeAnalyticsParamValue,
+} from './analytics';

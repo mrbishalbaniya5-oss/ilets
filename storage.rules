@@ -1,0 +1,81 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Default-deny catch-all
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidSegment(segment) {
+      return segment is string &&
+        segment.size() >= 1 &&
+        segment.size() <= 160 &&
+        segment.matches('^[a-zA-Z0-9._\\-]+$');
+    }
+
+    // Public read-only learning & listening assets (managed server-side / Firebase Console)
+    match /public-assets/{category}/{assetId}/{fileName} {
+      allow read: if isSignedIn() &&
+        category in ['listening-audio', 'learning-assets'] &&
+        isValidSegment(assetId) &&
+        isValidSegment(fileName);
+      allow write: if false;
+    }
+
+    // Owner-scoped student uploads with category, MIME, and file-size bounds
+    match /user-submissions/{userId}/speaking-recordings/{fileName} {
+      allow read: if isOwner(userId) && isValidSegment(fileName);
+      allow write: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidSegment(fileName) &&
+        (
+          request.resource == null || (
+            request.resource.size > 0 &&
+            request.resource.size <= 15 * 1024 * 1024 &&
+            request.resource.contentType.matches('audio/.*')
+          )
+        );
+    }
+
+    match /user-submissions/{userId}/avatars/{fileName} {
+      allow read: if isOwner(userId) && isValidSegment(fileName);
+      allow write: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidSegment(fileName) &&
+        (
+          request.resource == null || (
+            request.resource.size > 0 &&
+            request.resource.size <= 5 * 1024 * 1024 &&
+            request.resource.contentType.matches('image/.*')
+          )
+        );
+    }
+
+    match /user-submissions/{userId}/writing-submissions/{fileName} {
+      allow read: if isOwner(userId) && isValidSegment(fileName);
+      allow write: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidSegment(fileName) &&
+        (
+          request.resource == null || (
+            request.resource.size > 0 &&
+            request.resource.size <= 2 * 1024 * 1024 &&
+            request.resource.contentType.matches('(text/.*|application/pdf)')
+          )
+        );
+    }
+  }
+}

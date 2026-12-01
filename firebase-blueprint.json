@@ -1,0 +1,379 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated learner profile stored at users/{uid}. New accounts always receive role 'student'; role and verification claims cannot be escalated by clients.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Learner display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Account email address matching Firebase Auth."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 2048,
+          "description": "Optional avatar URL or null."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "admin"],
+          "description": "Access role; clients can only create 'student' and cannot modify it."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated last update timestamp."
+        },
+        "emailVerified": {
+          "type": "boolean",
+          "description": "Mirrors Firebase Auth email_verified status; client cannot set true unless token is verified."
+        },
+        "onboardingCompleted": {
+          "type": "boolean",
+          "description": "Whether initial IELTS track setup has been completed."
+        },
+        "targetBand": {
+          "type": "number",
+          "description": "Optional target IELTS band score (4.0 to 9.0 in 0.5 steps) or null."
+        },
+        "examType": {
+          "type": "string",
+          "enum": ["academic", "general"],
+          "description": "Optional IELTS exam module preference or null."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 35,
+          "description": "Preferred UI language code (e.g. 'en')."
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "IANA timezone identifier."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "photoURL",
+        "role",
+        "createdAt",
+        "updatedAt",
+        "emailVerified",
+        "onboardingCompleted",
+        "targetBand",
+        "examType",
+        "preferredLanguage",
+        "timezone"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII subcollection document readable and writable strictly by the owning user or server-verified admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Read-only published IELTS course metadata stored at courses/{courseId}. Client writes are forbidden.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "coverImage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "skill": {
+          "type": "string",
+          "enum": ["reading", "listening", "writing", "speaking", "grammar", "vocabulary"]
+        },
+        "examType": {
+          "type": "string",
+          "enum": ["academic", "general", "both"]
+        },
+        "level": {
+          "type": "string",
+          "enum": ["beginner", "intermediate", "advanced"]
+        },
+        "durationMinutes": { "type": "number" },
+        "moduleCount": { "type": "number" },
+        "lessonCount": { "type": "number" },
+        "published": { "type": "boolean" },
+        "contentType": {
+          "type": "string",
+          "enum": ["demo", "published"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "slug",
+        "title",
+        "description",
+        "coverImage",
+        "skill",
+        "examType",
+        "level",
+        "durationMinutes",
+        "moduleCount",
+        "lessonCount",
+        "published",
+        "contentType"
+      ]
+    },
+    "CourseModule": {
+      "title": "CourseModule",
+      "description": "Read-only ordered module belonging to a published course.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "order": { "type": "number" },
+        "published": { "type": "boolean" }
+      },
+      "required": ["id", "courseId", "title", "description", "order", "published"]
+    },
+    "CourseLesson": {
+      "title": "CourseLesson",
+      "description": "Read-only structured lesson document belonging to a published course.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "moduleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "order": { "type": "number" },
+        "estimatedMinutes": { "type": "number" },
+        "lessonType": {
+          "type": "string",
+          "enum": ["concept", "strategy", "walkthrough", "practice", "reference"]
+        },
+        "published": { "type": "boolean" }
+      },
+      "required": [
+        "id",
+        "courseId",
+        "moduleId",
+        "title",
+        "description",
+        "order",
+        "estimatedMinutes",
+        "lessonType",
+        "published"
+      ]
+    },
+    "UserCourseProgress": {
+      "title": "UserCourseProgress",
+      "description": "Owner-scoped learner course progress stored at users/{uid}/courseProgress/{courseId}.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "courseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "completedLessonIds": {
+          "type": "array",
+          "description": "Bounded list of unique completed lesson IDs (max 500)."
+        },
+        "lastLessonId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "progressPercentage": { "type": "number" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "lastAccessedAt": { "type": "string", "format": "date-time" },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "courseId",
+        "completedLessonIds",
+        "lastLessonId",
+        "progressPercentage",
+        "startedAt",
+        "lastAccessedAt",
+        "completedAt"
+      ]
+    },
+    "UserLessonProgress": {
+      "title": "UserLessonProgress",
+      "description": "Owner-scoped learner lesson state stored at users/{uid}/lessonProgress/{lessonId}.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lessonId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "courseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "completed": { "type": "boolean" },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "bookmarked": { "type": "boolean" },
+        "lastViewedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "lessonId",
+        "courseId",
+        "completed",
+        "completedAt",
+        "bookmarked",
+        "lastViewedAt"
+      ]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Server-managed admin membership marker; clients can never write to this collection.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedAt"]
+    },
+    "ConnectionHealth": {
+      "title": "ConnectionHealth",
+      "description": "Read-only connectivity probe document for startup verification.",
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "maxLength": 32
+        }
+      },
+      "required": ["status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Owner-scoped learner profile and IELTS preferences."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII subcollection strictly restricted to owning user."
+    },
+    "/users/{userId}/courseProgress/{courseId}": {
+      "schema": { "$ref": "#/entities/UserCourseProgress" },
+      "description": "Owner-scoped learner course progress tracking."
+    },
+    "/users/{userId}/lessonProgress/{lessonId}": {
+      "schema": { "$ref": "#/entities/UserLessonProgress" },
+      "description": "Owner-scoped learner lesson completion and bookmark state."
+    },
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "Published IELTS course definitions (client read-only)."
+    },
+    "/courses/{courseId}/modules/{moduleId}": {
+      "schema": { "$ref": "#/entities/CourseModule" },
+      "description": "Published modules within an IELTS course (client read-only)."
+    },
+    "/courses/{courseId}/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/CourseLesson" },
+      "description": "Published lessons within an IELTS course (client read-only)."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Trusted admin marker collection (server-managed only)."
+    },
+    "/test/{docId}": {
+      "schema": { "$ref": "#/entities/ConnectionHealth" },
+      "description": "Read-only connection check path (test/connection)."
+    }
+  }
+}

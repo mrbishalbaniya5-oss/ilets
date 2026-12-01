@@ -1,0 +1,12 @@
+export { MarketingNavbar } from './navbar';
+export { HeroSection } from './hero-section';
+export { SkillsSection } from './skills-section';
+export { LearningFeaturesSection } from './learning-features';
+export { MockTestSection } from './mock-test-section';
+export { AiLearningSection } from './ai-section';
+export { LearningRoadmapSection } from './learning-roadmap';
+export { BenefitsAndJourneySection } from './benefits-section';
+export { FaqSection } from './faq-section';
+export { FinalCtaSection } from './final-cta';
+export { SiteFooter } from './footer';
+export { RoutePlaceholder } from './route-placeholder';

@@ -1,0 +1,465 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default-deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Helpers
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Server-managed admin marker only — never hardcode client/admin emails
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Helpers (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'role',
+          'createdAt',
+          'updatedAt',
+          'emailVerified',
+          'onboardingCompleted',
+          'targetBand',
+          'examType',
+          'preferredLanguage',
+          'timezone'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'role',
+          'createdAt',
+          'updatedAt',
+          'emailVerified',
+          'onboardingCompleted',
+          'targetBand',
+          'examType',
+          'preferredLanguage',
+          'timezone'
+        ]) &&
+        data.uid is string &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 100 &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 254 &&
+        data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        (
+          data.photoURL == null ||
+          (data.photoURL is string && data.photoURL.size() >= 1 && data.photoURL.size() <= 2048)
+        ) &&
+        data.role is string &&
+        data.role in ['student', 'admin'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.emailVerified is bool &&
+        data.onboardingCompleted is bool &&
+        (
+          data.targetBand == null ||
+          ((data.targetBand is int || data.targetBand is float) && data.targetBand >= 4.0 && data.targetBand <= 9.0)
+        ) &&
+        (
+          data.examType == null ||
+          (data.examType is string && data.examType in ['academic', 'general'])
+        ) &&
+        data.preferredLanguage is string &&
+        data.preferredLanguage.size() >= 2 &&
+        data.preferredLanguage.size() <= 35 &&
+        data.timezone is string &&
+        data.timezone.size() >= 1 &&
+        data.timezone.size() <= 64;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'updatedAt']) &&
+        data.uid is string &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 254 &&
+        data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCourseProgress(data, userId, courseId) {
+      return data.keys().hasAll([
+          'userId',
+          'courseId',
+          'completedLessonIds',
+          'lastLessonId',
+          'progressPercentage',
+          'startedAt',
+          'lastAccessedAt',
+          'completedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'courseId',
+          'completedLessonIds',
+          'lastLessonId',
+          'progressPercentage',
+          'startedAt',
+          'lastAccessedAt',
+          'completedAt'
+        ]) &&
+        data.userId is string &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.courseId is string &&
+        isValidId(data.courseId) &&
+        data.courseId == courseId &&
+        data.completedLessonIds is list &&
+        data.completedLessonIds.size() <= 500 &&
+        (data.completedLessonIds.size() == 0 || data.completedLessonIds[0] is string) &&
+        (data.lastLessonId == null || isValidId(data.lastLessonId)) &&
+        (data.progressPercentage is int || data.progressPercentage is float) &&
+        data.progressPercentage >= 0 &&
+        data.progressPercentage <= 100 &&
+        data.startedAt is timestamp &&
+        data.lastAccessedAt is timestamp &&
+        (data.completedAt == null || data.completedAt is timestamp);
+    }
+
+    function isValidLessonProgress(data, userId, lessonId) {
+      return data.keys().hasAll([
+          'userId',
+          'lessonId',
+          'courseId',
+          'completed',
+          'completedAt',
+          'bookmarked',
+          'lastViewedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'lessonId',
+          'courseId',
+          'completed',
+          'completedAt',
+          'bookmarked',
+          'lastViewedAt'
+        ]) &&
+        data.userId is string &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.lessonId is string &&
+        isValidId(data.lessonId) &&
+        data.lessonId == lessonId &&
+        data.courseId is string &&
+        isValidId(data.courseId) &&
+        data.completed is bool &&
+        (data.completedAt == null || data.completedAt is timestamp) &&
+        data.bookmarked is bool &&
+        data.lastViewedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // /courses/{courseId} — Published IELTS Courses (Strictly Read-Only to Clients)
+    // -------------------------------------------------------------------------
+    match /courses/{courseId} {
+      allow get: if isValidId(courseId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create, update, delete: if false;
+
+      match /modules/{moduleId} {
+        allow get: if isValidId(courseId) &&
+          isValidId(moduleId) &&
+          (
+            (existing().published == true &&
+              get(/databases/$(database)/documents/courses/$(courseId)).data.published == true) ||
+            isAdmin()
+          );
+        allow list: if (existing().published == true && existing().courseId == courseId) || isAdmin();
+        allow create, update, delete: if false;
+      }
+
+      match /lessons/{lessonId} {
+        allow get: if isValidId(courseId) &&
+          isValidId(lessonId) &&
+          (
+            (existing().published == true &&
+              get(/databases/$(database)/documents/courses/$(courseId)).data.published == true) ||
+            isAdmin()
+          );
+        allow list: if (existing().published == true && existing().courseId == courseId) || isAdmin();
+        allow create, update, delete: if false;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // /users/{userId} — Owner-Scoped Learner Profile (PII isolated to owner/admin)
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'student' &&
+        (request.auth.token.email == null || incoming().email == request.auth.token.email) &&
+        incoming().emailVerified == (request.auth.token.email_verified == true) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().role == existing().role &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (
+            isOwner(userId) &&
+            incoming().emailVerified == (request.auth.token.email_verified == true) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'photoURL',
+              'emailVerified',
+              'onboardingCompleted',
+              'targetBand',
+              'examType',
+              'preferredLanguage',
+              'timezone',
+              'updatedAt'
+            ])
+          ) ||
+          isAdmin()
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // -----------------------------------------------------------------------
+      // /users/{userId}/private/{docId} — Isolated PII Subcollection (Master Gate)
+      // -----------------------------------------------------------------------
+      match /private/{docId} {
+        allow get: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          (isOwner(userId) || isAdmin()) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == userId;
+
+        allow list: if false;
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          docId == 'info' &&
+          isOwner(userId) &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().uid == request.auth.uid &&
+          incoming().updatedAt == request.time &&
+          getAfter(/databases/$(database)/documents/users/$(userId)).data.uid == userId;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          docId == 'info' &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time && (
+            (
+              isOwner(userId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt'])
+            ) ||
+            isAdmin()
+          ) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == userId;
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          (isOwner(userId) || isAdmin()) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == userId;
+      }
+
+      // -----------------------------------------------------------------------
+      // /users/{userId}/courseProgress/{courseId} — Owner-Scoped Course Progress
+      // -----------------------------------------------------------------------
+      match /courseProgress/{courseId} {
+        allow get: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(courseId) &&
+          (isOwner(userId) || isAdmin()) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == userId;
+
+        allow list: if isSignedIn() &&
+          (
+            (isOwner(userId) && existing().userId == request.auth.uid) ||
+            isAdmin()
+          );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(courseId) &&
+          isOwner(userId) &&
+          isValidCourseProgress(incoming(), userId, courseId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().startedAt == request.time &&
+          incoming().lastAccessedAt == request.time &&
+          (incoming().completedAt == null || incoming().completedAt == request.time) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == userId;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(courseId) &&
+          isValidCourseProgress(incoming(), userId, courseId) &&
+          incoming().userId == existing().userId &&
+          incoming().courseId == existing().courseId &&
+          incoming().startedAt == existing().startedAt &&
+          incoming().lastAccessedAt == request.time &&
+          (
+            incoming().completedAt == null ||
+            incoming().completedAt == existing().completedAt ||
+            incoming().completedAt == request.time
+          ) &&
+          (
+            (
+              isOwner(userId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'completedLessonIds',
+                'lastLessonId',
+                'progressPercentage',
+                'lastAccessedAt',
+                'completedAt'
+              ])
+            ) ||
+            isAdmin()
+          ) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == userId;
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(courseId) &&
+          (isOwner(userId) || isAdmin()) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == userId;
+      }
+
+      // -----------------------------------------------------------------------
+      // /users/{userId}/lessonProgress/{lessonId} — Owner-Scoped Lesson Progress
+      // -----------------------------------------------------------------------
+      match /lessonProgress/{lessonId} {
+        allow get: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(lessonId) &&
+          (isOwner(userId) || isAdmin()) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == userId;
+
+        allow list: if isSignedIn() &&
+          (
+            (isOwner(userId) && existing().userId == request.auth.uid) ||
+            isAdmin()
+          );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(lessonId) &&
+          isOwner(userId) &&
+          isValidLessonProgress(incoming(), userId, lessonId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().lastViewedAt == request.time &&
+          (incoming().completedAt == null || incoming().completedAt == request.time) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == userId;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(lessonId) &&
+          isValidLessonProgress(incoming(), userId, lessonId) &&
+          incoming().userId == existing().userId &&
+          incoming().lessonId == existing().lessonId &&
+          incoming().courseId == existing().courseId &&
+          incoming().lastViewedAt == request.time &&
+          (
+            incoming().completedAt == null ||
+            incoming().completedAt == existing().completedAt ||
+            incoming().completedAt == request.time
+          ) &&
+          (
+            (
+              isOwner(userId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'completed',
+                'completedAt',
+                'bookmarked',
+                'lastViewedAt'
+              ])
+            ) ||
+            isAdmin()
+          ) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == userId;
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(lessonId) &&
+          (isOwner(userId) || isAdmin()) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == userId;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // /admins/{userId} — Server-Managed Admin Registry (Client Write-Denied)
+    // -------------------------------------------------------------------------
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /test/{docId} — Startup Connection Probe Only
+    // -------------------------------------------------------------------------
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+      allow list: if false;
+      allow write: if false;
+    }
+  }
+}

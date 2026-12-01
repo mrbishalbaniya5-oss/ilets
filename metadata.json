@@ -1,0 +1,6 @@
+{
+  "name": "IELTS Practice",
+  "description": "Independent IELTS Academic and General Training preparation platform with structured skill modules, computer-based mock tests, and AI-guided feedback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
